@@ -24,8 +24,11 @@ def screen(part, n=640, bs=16):
             ps.append(torch.cat([age(x).logits.softmax(1), gen(x).logits.softmax(1)], 1)); ws.append(w)
     np.savez(M / f'screen{part}.npz', w=torch.cat(ws), p=torch.cat(ps))
 
-def adult_woman(p): # streng: eindeutig Frau, praktisch keine Wahrscheinlichkeit für unter 20, klar 20–49
-    return (p[:, 9] > .95) & (p[:, :3].sum(1) < .03) & (p[:, 3:6].sum(1) > .85)
+def adult_woman(p):
+    """Eindeutig Frau und erwachsen. Der Altersklassifikator vergibt nie unter ~5 % für «unter 20» (geglättete Labels),
+    darum relative Schwellen: wenig Masse unter 20, deutlich mehr bei 30–49 als unter 20. Danach Sichtkontrolle (REJECT)."""
+    teen = p[:, :3].sum(1)
+    return (p[:, 9] > .9) & (teen < .14) & (p[:, 4:6].sum(1) > 1.3 * teen) & (p[:, 7:9].sum(1) < .12)
 
 def chosen():
     fs = sorted(glob.glob(str(M / 'screen*.npz'))); d = [np.load(f) for f in fs]
