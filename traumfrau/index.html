@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Traumfrau-Turnier</title>
+<meta name="claude:search" content="Auswahlspiel mit computergenerierten Frauenporträts. In fünfzehn Runden wählt man aus je fünf neuen Gesichtern keines, eines oder zwei, die Seite lernt den Geschmack mit. Danach folgen K.-o.-Turnier, Rangliste der Top 5 und ein gemorphtes Durchschnittsgesicht, alles zum Herunterladen. Weinroter Grund, grosse Fotos. Auch: dream woman picker, face tournament, hot or not mit KI-Gesichtern.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#4b0c25;--deep:#35071a;--ink:#ffe9e4;--soft:#e3aeb3;--hot:#ff7a5c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main,header,footer{max-width:1000px;margin:auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
+h1{white-space:nowrap;font:400 clamp(17px,4.8vw,22px)/1.1 Gloock,Georgia,serif;margin:0}
+h2{font:400 clamp(30px,6vw,46px)/1.05 Gloock,Georgia,serif;margin:0 0 8px;text-wrap:balance}
+h3{font:400 24px/1.1 Gloock,Georgia,serif;margin:36px 0 12px}
+p{margin:0 0 8px;max-width:62ch}
+.soft{color:var(--soft)}
+.f{display:block;width:100%;aspect-ratio:1;background-size:202% 202%;background-color:var(--deep)}
+button{font:600 16px/1.2 Figtree,Arial,sans-serif;color:inherit;background:none;border:1px solid var(--soft);border-radius:99px;min-height:44px;padding:8px 18px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:var(--hot);border-color:var(--hot);color:#2b0413}
+header div{display:flex;gap:8px;flex:none}header button{padding:8px 13px;font-size:15px}
+.face{padding:0;border:0;border-radius:10px;overflow:hidden;position:relative;background:var(--deep);opacity:1;transition:transform .15s,opacity .2s}
+.face:disabled{opacity:1}
+.busy .face{opacity:.25}.busy .face.won{opacity:1}
+.face.won::after{content:"";position:absolute;inset:0;border:5px solid var(--hot);border-radius:10px}
+.face.won::before{content:"";position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--hot) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 17l5 5 10-12' fill='none' stroke='%232b0413' stroke-width='4'/%3E%3C/svg%3E")}
+@media(hover:hover){.face:enabled:hover{transform:scale(1.02)}}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#info .go{align-self:stretch;margin-top:6px}
+#info{display:flex;flex-direction:column;justify-content:center;padding:4px 6px}
+#info p{font-size:15px;line-height:1.35}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#duel h2{margin-top:8px}
+#slots{display:flex;flex-wrap:wrap;gap:5px;margin-top:16px}
+#slots>*{width:calc((100% - 45px)/10);max-width:60px;border-radius:5px;overflow:hidden}
+#slots .out{opacity:.25;filter:grayscale(1)}
+.two{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#rest{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}#rest b{font-size:20px}
+figure{margin:0}figure button{margin-top:10px}figure .f,figure canvas{width:100%;aspect-ratio:1;border-radius:10px;display:block;background-color:var(--deep)}
+figcaption{padding-top:10px}figcaption b{display:block;font:400 clamp(20px,4vw,30px)/1.1 Gloock,Georgia,serif}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;font-size:15px}
+.bar>:first-child{text-align:right}.bar .on{font-weight:800}.bar>:not(.on):not(i){color:var(--soft)}
+.bar i{height:10px;border-radius:9px;background:var(--deep);position:relative}
+.bar i::before{content:"";position:absolute;left:50%;top:-3px;width:1px;height:16px;background:var(--soft)}
+.bar i::after{content:"";position:absolute;top:0;height:10px;border-radius:9px;background:var(--hot);left:var(--l);width:var(--w)}
+.tree{display:flex;flex-wrap:wrap;gap:20px 28px}
+.tree>div>b{display:block;margin-bottom:6px;font-size:15px}
+.tree span{display:inline-flex;gap:3px;margin:0 8px 6px 0}
+.tree .f{width:52px;border-radius:5px}.tree .out{opacity:.3}
+footer{padding-block:28px;font-size:14px;color:var(--soft)}
+@media(max-width:599px){#rest{grid-template-columns:repeat(2,minmax(0,1fr))}#info h2{font-size:26px}#info p{margin-bottom:4px;font-size:14px}}
+@media(min-width:600px){#grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}#info{padding:12px}#info p{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Traumfrau-Turnier</h1><div><button id="undo">Zurück</button> <button id="reset">Neu</button></div></header>
+<main>
+  <p id="load">Gesichter werden geladen …</p>
+  <section id="pick" hidden><div id="grid"></div></section>
+  <section id="duel" hidden><h2 id="dname"></h2><p id="dtext" class="soft"></p><div id="pair"></div></section>
+  <section id="none" hidden><h2>Keine Favoritin gefunden</h2><p>Du hast in keiner Runde ein Gesicht gewählt, darum gibt es kein Turnier. Starte neu, es kommen andere Gesichter.</p></section>
+  <section id="end" hidden>
+    <h2>Deine Rangliste</h2>
+    <div class="two">
+      <div id="first"></div>
+      <figure><canvas id="morph" width="512" height="512" role="img" aria-label="Morph"></canvas><figcaption><b>Dein Morph</b><span id="mtext" class="soft"></span></figcaption><button id="savemorph" class="save">Speichern</button></figure>
+    </div>
+    <div id="rest"></div>
+    <p style="margin-top:24px"><button id="saveall" class="go save">Rangliste und Morph als ein Bild speichern</button></p><p id="msg" role="status" class="soft"></p>
+    <h3>Dein Geschmack</h3><p class="soft">Deine Favoritinnen im Vergleich zum Durchschnitt aller Gesichter im Spiel.</p><div id="taste"></div>
+    <h3>Der Turnierverlauf</h3><div class="tree" id="tree"></div>
+  </section>
+  <div id="slots" aria-label="Deine Favoritinnen"></div>
+</main>
+<footer>Alle Gesichter sind computergeneriert, keine dieser Frauen existiert. Deine Auswahl bleibt in diesem Browser. Schon gezeigte Gesichter kommen in den nächsten Spielen nicht gleich wieder.</footer>
+<script type="module">
+import { ROUNDS, PER, MAX, rng, fit, score, nextRound, guess, bracket, resolve, loser, ranking, meanShape, addWarped } from './engine.js';
+const $ = id => document.getElementById(id), KEY = 'traumfrau-2', SEEN = 'traumfrau-2-gesehen';
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const TRAITS = [['hair', 'dunkles Haar', 'helles Haar'], ['red', 'kühler Haarton', 'rötliches Haar'], ['smile', 'ernst', 'lächelnd'], ['long', 'rundes Gesicht', 'schmales Gesicht'], ['eyes', 'schmale Augen', 'grosse Augen'], ['lips', 'feine Lippen', 'volle Lippen']];
+const RESERVE = 150; // so viele ungesehene Gesichter bleiben einem neuen Spiel mindestens
+let faces, tris, st, sel = [], busy = false, run = 0;
+
+// Vier Gesichter teilen sich ein Bogenbild (2×2, je 512 px)
+const sheet = i => `faces/${String(i >> 2).padStart(3, '0')}.jpg`;
+function face(i, label) {
+  const e = el('div', { className: 'f' }); if (label) { e.role = 'img'; e.ariaLabel = label; } else e.ariaHidden = 'true';
+  e.style.backgroundImage = `url(${sheet(i)})`; e.style.backgroundPosition = `${i % 2 * 100}% ${(i >> 1) % 2 * 100}%`; return e;
+}
+async function pixels(i) { // ein Gesicht als 512er-Leinwand
+  const im = new Image(); im.src = sheet(i); await im.decode();
+  const c = el('canvas', { width: 512, height: 512 }); c.getContext('2d', { willReadFrequently: true }).drawImage(im, i % 2 * 512, (i >> 1) % 2 * 512, 512, 512, 0, 0, 512, 512); return c;
+}
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const ints = a => Array.isArray(a) && a.every(i => Number.isInteger(i) && i >= 0 && i < faces.length);
+function fresh() {
+  const seen = load(SEEN), blocked = ints(seen) ? seen.slice(-Math.max(1, faces.length - RESERVE)) : [];
+  return { seed: Math.random() * 2 ** 31 | 0, blocked, rounds: [], picks: [], seeds: null, wins: [] };
+}
+const winners = () => st.picks.flat();
+const valid = s => s && Number.isInteger(s.seed) && ints(s.blocked) && ints(s.wins) && Array.isArray(s.picks) && s.picks.length <= ROUNDS && Array.isArray(s.rounds)
+  && s.rounds.every(r => ints(r) && r.length === PER) && s.picks.every((p, t) => ints(p) && p.length <= MAX && p.every(i => s.rounds[t]?.includes(i)))
+  && (s.picks.length < ROUNDS ? !s.wins.length : ints(s.seeds) && s.seeds.length === s.picks.flat().length);
+
+function prepare() { // fehlende Runde bzw. Setzliste ergänzen
+  const t = st.picks.length;
+  if (t < ROUNDS) { if (st.rounds.length <= t) st.rounds.push(nextRound(faces, st.rounds, st.picks, rng(st.seed + t * 7919), st.blocked)); }
+  else if (!st.seeds) { const m = fit(faces, st.rounds, st.picks); st.seeds = winners().sort((a, b) => score(m, faces[b]) - score(m, faces[a])); }
+}
+function hits() { // Runden mit Wahl, in denen der Tipp des Systems unter den Favoritinnen war
+  let n = 0, of = 0, last = null;
+  for (let t = 1; t < st.picks.length; t++) {
+    const g = guess(faces, st.rounds, st.picks.slice(0, t), st.rounds[t]); last = null;
+    if (g !== null && st.picks[t].length) { of++; last = st.picks[t].includes(g); n += last; }
+  }
+  return { n, of, last };
+}
+function commit(act) { if (busy) return; busy = true; setTimeout(() => { busy = false; act(); render(); }, 350); }
+
+function render() {
+  prepare(); store(KEY, st); run++;
+  const t = st.picks.length, n = winners().length, duels = t < ROUNDS ? [] : bracket(n), d = st.wins.length;
+  const phase = t < ROUNDS ? 'pick' : !n ? 'none' : d < duels.length ? 'duel' : 'end';
+  for (const id of ['pick', 'duel', 'end', 'none']) $(id).hidden = id !== phase;
+  $('load').hidden = true; $('undo').disabled = !t; $('pair').classList.remove('busy');
+  const outs = new Set(st.wins.map((_, k) => loser(k, duels, st.seeds, st.wins)));
+  $('slots').hidden = phase === 'end';
+  $('slots').replaceChildren(...winners().map((i, k) => { const f = face(i, 'Favoritin ' + (k + 1)); if (outs.has(i)) f.classList.add('out'); return f; }));
+  if (phase === 'pick') pickView(t); else if (phase === 'duel') duelView(duels, d); else if (phase === 'end') endView(duels);
+}
+function pickView(t) {
+  const h = hits(), tally = h.of ? ` Treffer: ${h.n} von ${h.of}.` : '';
+  const note = !t ? 'Tippe auf ein oder zwei Gesichter, die dir gefallen. Keines ist auch eine Antwort.' : h.last === null ? 'Gemerkt.' + tally : (h.last ? 'Richtig vorhergesehen.' : 'Das war eine Überraschung.') + tally;
+  const next = el('button', { className: 'go', id: 'next' });
+  const cards = st.rounds[t].map((i, k) => {
+    const b = el('button', { className: 'face' }, face(i)); b.ariaLabel = `Gesicht ${k + 1}`; b.dataset.key = k + 1;
+    b.onclick = () => { if (busy) return; if (sel.includes(i)) sel = sel.filter(x => x !== i); else sel = [...sel, i].slice(-MAX); show(); }; return b;
+  });
+  const show = () => {
+    cards.forEach((b, k) => { const on = sel.includes(st.rounds[t][k]); b.classList.toggle('won', on); b.ariaPressed = on; });
+    next.textContent = ['Keine gefällt mir', 'Weiter mit dieser', 'Weiter mit beiden'][sel.length];
+  };
+  next.onclick = () => { if (busy) return; $('grid').classList.add('busy'); commit(() => { st.picks.push(sel); sel = []; }); };
+  $('grid').classList.remove('busy');
+  $('grid').replaceChildren(...cards, el('div', { id: 'info' }, el('h2', { textContent: `Runde ${t + 1} von ${ROUNDS}` }), el('p', { className: 'soft', textContent: note }), next)); show();
+}
+function duelView(duels, d) {
+  const { name, a, b } = duels[d], same = duels.filter(x => x.name === name).length, nr = duels.slice(0, d + 1).filter(x => x.name === name).length, left = duels.length - d;
+  $('dname').textContent = name;
+  $('dtext').textContent = name === 'Final' ? 'Das letzte Duell. Wer ist deine Traumfrau?' : `${same > 1 ? `Duell ${nr} von ${same}. ` : ''}Wer gefällt dir besser? Noch ${left} Duelle.`;
+  const two = [a, b].map(r => resolve(r, duels, st.seeds, st.wins)); if (rng(st.seed + d)() < .5) two.reverse();
+  $('pair').replaceChildren(...two.map((i, k) => {
+    const c = el('button', { className: 'face' }, face(i)); c.ariaLabel = k ? 'Rechts' : 'Links'; c.dataset.key = k + 1;
+    c.onclick = () => { if (busy) return; c.classList.add('won'); $('pair').classList.add('busy'); commit(() => st.wins.push(i)); }; return c;
+  }));
+}
+function endView(duels) {
+  const top = ranking(duels, st.seeds, st.wins).slice(0, 5), h = hits(); $('msg').textContent = '';
+  const figs = top.map((i, k) => {
+    const s = el('button', { className: 'save', textContent: 'Speichern' }); s.ariaLabel = `Platz ${k + 1} speichern`; s.onclick = async () => save(`traumfrau-platz-${k + 1}.jpg`, await pixels(i));
+    const round = st.picks.findIndex(p => p.includes(i)) + 1;
+    return el('figure', {}, face(i, `Platz ${k + 1}`), el('figcaption', {}, el('b', { textContent: k ? `Platz ${k + 1}` : 'Platz 1, deine Traumfrau' }), el('span', { className: 'soft', textContent: `Gewählt in Runde ${round}.` + (!k && h.of ? ` Das System lag in ${h.n} von ${h.of} Runden richtig.` : '') })), s);
+  });
+  $('first').replaceChildren(figs[0]); $('rest').replaceChildren(...figs.slice(1));
+  $('saveall').onclick = async () => save('traumfrau-rangliste.jpg', await poster(top));
+  $('savemorph').onclick = () => save('traumfrau-morph.jpg', $('morph'));
+  const all = winners();
+  $('taste').replaceChildren(...TRAITS.map(([k, lo, hi]) => {
+    const z = Math.max(-1.5, Math.min(1.5, all.reduce((s, i) => s + faces[i].t[k], 0) / all.length)), w = Math.abs(z) / 1.5 * 50;
+    const bar = el('i'); bar.style.setProperty('--w', w + '%'); bar.style.setProperty('--l', (z < 0 ? 50 - w : 50) + '%');
+    return el('div', { className: 'bar' }, el('span', { textContent: lo, className: z < -.2 ? 'on' : '' }), bar, el('span', { textContent: hi, className: z > .2 ? 'on' : '' }));
+  }));
+  $('tree').replaceChildren(...[...new Set(duels.map(x => x.name))].map(n => el('div', {}, el('b', { textContent: n }), ...duels.flatMap((x, k) => x.name !== n ? [] :
+    [el('span', {}, ...[x.a, x.b].map(r => { const i = resolve(r, duels, st.seeds, st.wins), f = face(i, i === st.wins[k] ? 'gewinnt' : 'verliert'); if (i !== st.wins[k]) f.classList.add('out'); return f; }))]))));
+  for (const b of [$('saveall'), $('savemorph')]) b.disabled = true;
+  morph(all).catch(() => { $('mtext').textContent = 'Der Morph konnte nicht berechnet werden.'; });
+}
+async function morph(ids) { // baut sich sichtbar Gesicht für Gesicht auf
+  const me = run, N = 512, ctx = $('morph').getContext('2d'), dst = meanShape(ids.map(i => faces[i].p)), acc = new Float32Array(N * N * 3), out = ctx.createImageData(N, N);
+  ctx.clearRect(0, 0, N, N);
+  for (let k = 0; k < ids.length; k++) {
+    const c = await pixels(ids[k]); if (me !== run) return;
+    addWarped(acc, c.getContext('2d').getImageData(0, 0, N, N), faces[ids[k]].p, dst, tris, N);
+    for (let q = 0; q < N * N; q++) { for (let c = 0; c < 3; c++) out.data[q * 4 + c] = acc[q * 3 + c] / (k + 1); out.data[q * 4 + 3] = 255; }
+    ctx.putImageData(out, 0, 0); $('mtext').textContent = `${k + 1} von ${ids.length} Gesichtern verschmolzen …`;
+    await new Promise(r => setTimeout(r, 1800 / ids.length)); if (me !== run) return;
+  }
+  $('mtext').textContent = ids.length > 1 ? `Der Durchschnitt aus Form und Farbe deiner ${ids.length} Favoritinnen.` : 'Nur eine Favoritin, darum ist der Morph sie selbst.';
+  $('saveall').disabled = $('savemorph').disabled = false;
+}
+async function poster(top) {
+  const G = 40, W = 1400, B = (W - 3 * G) / 2, s = (W - 5 * G) / 4, H = 150 + B + 80 + (top.length > 1 ? s + 80 : 0);
+  const c = el('canvas', { width: W, height: H }), x = c.getContext('2d'); x.fillStyle = '#4b0c25'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#ffe9e4'; const text = (t, px, X, Y) => { x.font = `${px}px Gloock, Georgia, serif`; x.fillText(t, X, Y); };
+  text('Meine Traumfrau-Rangliste', 64, G, 100);
+  const im = await Promise.all(top.map(pixels));
+  x.drawImage(im[0], G, 150, B, B); text('Platz 1', 40, G, 150 + B + 50); x.drawImage($('morph'), 2 * G + B, 150, B, B); text('Morph', 40, 2 * G + B, 150 + B + 50);
+  im.slice(1).forEach((p, k) => { const X = G + k * (s + G), Y = 150 + B + 80; x.drawImage(p, X, Y, s, s); text(`Platz ${k + 2}`, 32, X, Y + s + 44); });
+  return c;
+}
+const dl = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+async function save(filename, canvas) {
+  const msg = $('msg'); msg.textContent = '';
+  try {
+    const data = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(Error('leer')), 'image/jpeg', .93)), d = await dl;
+    if (d) await d.save({ filename, data });
+    else if (window.claude) { msg.textContent = 'Speichern ist in dieser Ansicht nicht möglich. Öffne die Seite auf claude.ai.'; return; }
+    else { const a = el('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    msg.textContent = `${filename} wurde gespeichert.`;
+  } catch (e) { console.warn(e); msg.textContent = `${filename} wurde nicht gespeichert.`; }
+}
+$('undo').onclick = () => { if (busy || !st.picks.length) return; if (st.wins.length) st.wins.pop(); else { sel = st.picks.pop(); st.rounds.length = st.picks.length + 1; st.seeds = null; } render(); };
+let armed; $('reset').onclick = e => { // zweiter Tipp bestätigt, ausser am Schluss
+  if (busy) return; const b = e.currentTarget;
+  if (!$('end').hidden || !$('none').hidden || !st.picks.length || armed) {
+    clearTimeout(armed); armed = 0; b.textContent = 'Neu';
+    if (st.picks.length) { const now = st.rounds.flat(), old = load(SEEN); store(SEEN, [...(ints(old) ? old.filter(i => !now.includes(i)) : []), ...now]); }
+    sel = []; st = fresh(); render(); scrollTo(0, 0);
+  } else { b.textContent = 'Wirklich?'; armed = setTimeout(() => { armed = 0; b.textContent = 'Neu'; }, 3000); }
+};
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter' && !$('pick').hidden && !e.target.closest('button')) $('next').click();
+  else document.querySelector(`section:not([hidden]) [data-key="${CSS.escape(e.key)}"]`)?.click();
+});
+try {
+  const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.json(); };
+  [faces, tris] = await Promise.all([get('faces.json'), get('triangles.json')]);
+  const old = load(KEY); st = valid(old) ? old : fresh(); render();
+} catch (e) { console.error(e); $('load').hidden = false; $('load').textContent = 'Die Gesichter konnten nicht geladen werden. Bitte lade die Seite neu.'; }
+</script>
+</body>
+</html>
