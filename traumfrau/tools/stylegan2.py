@@ -18,13 +18,10 @@ class Generator:
     def blur(self, x, **kw): c = x.shape[1]; return F.conv2d(x, self.k.expand(c, 1, 4, 4), groups=c, **kw)
 
     def conv(self, p, x, w, up=False):
-        b, c, h, _ = x.shape; W = self.t[p + '.weight']; s = self.style(p, w)
-        W = W[None] * s[:, None, :, None, None]; W = W * (W.square().sum((2, 3, 4), keepdim=True) + 1e-8).rsqrt()
-        o = W.shape[1]; x = x.reshape(1, b * c, h, h)
-        if up:
-            x = F.conv_transpose2d(x, W.transpose(1, 2).reshape(b * c, o, 3, 3), stride=2, groups=b)
-            x = self.blur(x.reshape(b, o, *x.shape[2:]), padding=1)
-        else: x = F.conv2d(x, W.reshape(b * o, c, 3, 3), padding=1, groups=b).reshape(b, o, h, h)
+        W = self.t[p + '.weight']; s = self.style(p, w); x = x * s[:, :, None, None]  # Stil auf Aktivierungen statt Gewichte: gleichwertig, schneller
+        if up: x = self.blur(F.conv_transpose2d(x, W.transpose(0, 1), stride=2), padding=1)
+        else: x = F.conv2d(x, W, padding=1)
+        x = x * (s.square() @ W.square().sum((2, 3)).T + 1e-8).rsqrt()[:, :, None, None]
         x = x + self.t[p + '.noise_const'] * self.t[p + '.noise_strength'] + self.t[p + '.bias'][None, :, None, None]
         return (F.leaky_relu(x, .2) * math.sqrt(2)).clamp(-362, 362)
 

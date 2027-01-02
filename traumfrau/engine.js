@@ -1,5 +1,5 @@
 // Reine Logik ohne DOM: Lernmodell, Turnierbaum, Morphing.
-export const ROUNDS = 10, PER = 5;
+export const ROUNDS = 15, PER = 5, MAX = 2;
 
 export function rng(seed) { // mulberry32
   return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -27,21 +27,25 @@ const solve = (L, b) => {
   return back(L, y);
 };
 
-/* Bayessches Wahlmodell: P(Wahl i aus 5) = softmax(w·v_i), w ~ N(0, I·PRIOR).
+/* Bayessches Wahlmodell: Jede Wahl ist ein Softmax über die offenen Gesichter plus «keine», mit w ~ N(0, I·PRIOR).
+   Die letzte Dimension ist die Messlatte, ab der ein Gesicht überhaupt gewählt wird. picks[t] enthält 0 bis 2 Gesichter.
    fit() liefert den wahrscheinlichsten Geschmack m und die Unsicherheit (Cholesky L der Präzision). */
 const PRIOR = 1;
 export function fit(faces, rounds, picks) {
-  const d = faces[0].v.length, m = new Float64Array(d); let L;
-  for (let it = 0; it < 12; it++) { // Newton
+  const d = faces[0].v.length + 1, m = new Float64Array(d), none = [...Array(d - 1).fill(0), 1]; let L;
+  const obs = picks.flatMap((ps, t) => {
+    const opts = skip => [none, ...rounds[t].filter(i => !skip.includes(i)).map(i => [...faces[i].v, 0])];
+    return ps.length ? ps.map(p => ({ X: opts(ps.filter(q => q !== p)), c: [...faces[p].v, 0] })) : [{ X: opts([]), c: none }];
+  });
+  for (let it = 0; it < 15; it++) { // Newton
     const g = Float64Array.from(m, x => -x / PRIOR);
     const H = Array.from({ length: d }, (_, i) => { const r = new Float64Array(d); r[i] = 1 / PRIOR; return r; });
-    picks.forEach((pick, t) => {
-      const X = rounds[t].map(i => faces[i].v), s = X.map(x => dot(m, x)), mx = Math.max(...s);
-      const e = s.map(x => Math.exp(x - mx)), z = e.reduce((a, b) => a + b), p = e.map(x => x / z);
-      const mu = new Float64Array(d); X.forEach((x, k) => { for (let i = 0; i < d; i++) mu[i] += p[k] * x[i]; });
-      const c = faces[pick].v; for (let i = 0; i < d; i++) g[i] += c[i] - mu[i];
-      X.forEach((x, k) => { for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) H[i][j] += p[k] * (x[i] - mu[i]) * (x[j] - mu[j]); });
-    });
+    for (const { X, c } of obs) {
+      const s = X.map(x => dot(m, x)), mx = Math.max(...s), e = s.map(x => Math.exp(x - mx)), z = e.reduce((a, b) => a + b);
+      const mu = new Float64Array(d); X.forEach((x, k) => { for (let i = 0; i < d; i++) mu[i] += e[k] / z * x[i]; });
+      for (let i = 0; i < d; i++) g[i] += c[i] - mu[i];
+      X.forEach((x, k) => { const p = e[k] / z; for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) H[i][j] += p * (x[i] - mu[i]) * (x[j] - mu[j]); });
+    }
     L = cholesky(H);
     const step = solve(L, g); let n = 0;
     for (let i = 0; i < d; i++) { m[i] += step[i]; n += step[i] ** 2; }
@@ -49,39 +53,68 @@ export function fit(faces, rounds, picks) {
   }
   return { m, L };
 }
-export const score = (model, face) => dot(model.m, face.v);
+export const score = (model, face) => face.v.reduce((s, x, i) => s + x * model.m[i], 0);
 
 /* Nächste 5: Thompson-Sampling. Jeder Platz zieht einen plausiblen Geschmack und nimmt dessen Favoritin.
-   Ein Platz bleibt Zufall, damit das System sich nicht festfährt. */
-export function nextRound(faces, rounds, picks, r) {
-  const used = new Set(rounds.flat()), model = fit(faces, rounds, picks), out = [];
+   Ein Platz bleibt Zufall, damit das System sich nicht festfährt. blocked = in früheren Spielen schon gezeigt. */
+export function nextRound(faces, rounds, picks, r, blocked = []) {
+  const used = new Set([...blocked, ...rounds.flat()]), model = fit(faces, rounds, picks), out = [];
   const random = () => { let i; do i = Math.floor(r() * faces.length); while (used.has(i)); return i; };
   for (let k = 0; k < PER; k++) {
     let best = -1;
     if (k === 0 || !picks.length) best = random();
     else {
-      const e = back(model.L, Float64Array.from(model.m, () => gauss(r))), w = model.m.map((x, i) => x + e[i]);
-      let bs = -Infinity; faces.forEach((f, i) => { if (!used.has(i)) { const s = dot(w, f.v); if (s > bs) { bs = s; best = i; } } });
+      const e = back(model.L, Float64Array.from(model.m, () => gauss(r))), w = { m: model.m.map((x, i) => x + e[i]) };
+      let bs = -Infinity; faces.forEach((f, i) => { if (!used.has(i)) { const s = score(w, f); if (s > bs) { bs = s; best = i; } } });
     }
     used.add(best); out.push(best);
   }
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
-export function guess(faces, rounds, picks, round) { // Tipp des Systems, erst ab Runde 2
-  if (!picks.length) return null;
+export function guess(faces, rounds, picks, round) { // Tipp des Systems, sobald es etwas zu lernen gab
+  if (!picks.some(p => p.length)) return null;
   const md = fit(faces, rounds.slice(0, picks.length), picks);
   return round.reduce((a, b) => score(md, faces[b]) > score(md, faces[a]) ? b : a);
 }
 
-/* K.-o.-Baum für 10: zwei Vorrundenduelle, dann Viertelfinal, Halbfinal, Final (9 Duelle).
-   Verweise: s0–s9 = Setzplatz, d0–d8 = Siegerin des Duells. */
-export const BRACKET = [
-  ['Vorrunde', 's7', 's8'], ['Vorrunde', 's6', 's9'],
-  ['Viertelfinal', 's0', 'd0'], ['Viertelfinal', 's3', 's4'], ['Viertelfinal', 's1', 'd1'], ['Viertelfinal', 's2', 's5'],
-  ['Halbfinal', 'd2', 'd3'], ['Halbfinal', 'd4', 'd5'], ['Final', 'd6', 'd7'],
-];
-export const resolve = (ref, seeds, wins) => (ref[0] === 's' ? seeds : wins)[+ref.slice(1)];
+/* K.-o.-Baum für n Gesichter. Gesetzte bekommen Freilose, vor dem Final gibt es das Duell um Platz 3.
+   Verweise: s = Setzplatz, d = Siegerin, l = Verliererin eines Duells. */
+export function bracket(n) {
+  const duels = []; if (n < 2) return duels;
+  let o = [0]; while (o.length < n) { const z = o.length * 2; o = o.flatMap(i => [i, z - 1 - i]); }
+  let slots = o.map(i => i < n ? 's' + i : null), prev = [], stage = 0;
+  while (slots.length > 1) {
+    const full = slots.every(Boolean), name = full ? { 2: 'Final', 4: 'Halbfinal', 8: 'Viertelfinal', 16: 'Achtelfinal' }[slots.length] : 'Vorrunde';
+    if (slots.length === 2 && prev.length === 2) duels.push({ name: 'Duell um Platz 3', a: 'l' + prev[0], b: 'l' + prev[1], stage });
+    const next = []; prev = [];
+    for (let i = 0; i < slots.length; i += 2) {
+      const [a, b] = [slots[i], slots[i + 1]];
+      if (a && b) { prev.push(duels.length); next.push('d' + duels.length); duels.push({ name, a, b, stage }); } else next.push(a || b);
+    }
+    slots = next; stage++;
+  }
+  return duels;
+}
+export function resolve(ref, duels, seeds, wins) {
+  const k = +ref.slice(1); if (ref[0] === 's') return seeds[k]; if (ref[0] === 'd') return wins[k];
+  return loser(k, duels, seeds, wins);
+}
+export function loser(k, duels, seeds, wins) {
+  const a = resolve(duels[k].a, duels, seeds, wins), b = resolve(duels[k].b, duels, seeds, wins); return wins[k] === a ? b : a;
+}
+/* Rangliste: Final, Duell um Platz 3, danach wer später ausschied. Bei gleicher Runde zählt, wie weit die Bezwingerin kam. */
+export function ranking(duels, seeds, wins) {
+  if (!duels.length) return [...seeds];
+  const last = duels.length - 1, out = [wins[last], loser(last, duels, seeds, wins)];
+  const third = duels.findIndex(d => d.name === 'Duell um Platz 3'); if (third >= 0) out.push(wins[third], loser(third, duels, seeds, wins));
+  for (let st = duels[last].stage; st >= 0; st--) {
+    const now = [...out];
+    out.push(...duels.map((d, k) => k).filter(k => duels[k].stage === st).map(k => [loser(k, duels, seeds, wins), now.indexOf(wins[k])])
+      .filter(x => !now.includes(x[0])).sort((x, y) => x[1] - y[1]).map(x => x[0]));
+  }
+  return out;
+}
 
 /* Morph: Alle Gesichter werden über dieselben Dreiecke auf die Durchschnittsform verzerrt und gemittelt.
    imgs: ImageData-artig (size×size RGBA), pts: [x0,y0,x1,y1…] in 0…1, tris: flache Indexliste. */
