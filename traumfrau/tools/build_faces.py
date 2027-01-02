@@ -24,6 +24,10 @@ def screen(part, n=640, bs=16):
             ps.append(torch.cat([age(x).logits.softmax(1), gen(x).logits.softmax(1)], 1)); ws.append(w)
     np.savez(M / f'screen{part}.npz', w=torch.cat(ws), p=torch.cat(ps))
 
+# Sichtkontrolle, Zielbereich 20–40: wirkt älter, sehr jung, unklar, trägt Sonnenbrille oder Bild gestört
+REJECT = {9, 26, 31, 38, 39, 40, 44, 45, 50, 51, 58, 64, 69, 70, 71, 75, 80, 85, 87, 90, 94, 102, 124, 135, 142, 145, 146, 149, 150, 154, 156, 162, 175,
+          180, 181, 187, 191, 192, 201, 202, 206, 207, 210, 212, 214, 220, 232, 234, 237, 238, 242, 245, 253, 258, 263, 266}
+
 def adult_woman(p):
     """Eindeutig Frau und erwachsen. Der Altersklassifikator vergibt nie unter ~5 % für «unter 20» (geglättete Labels),
     darum relative Schwellen: wenig Masse unter 20, deutlich mehr bei 30–49 als unter 20. Danach Sichtkontrolle (REJECT)."""
@@ -42,6 +46,7 @@ def render(part, of):
     age, gen = [V.from_pretrained(M / d).eval() for d in ('age', 'gen')]
     g = Generator(M / 'sg/model.safetensors'); w, _, n = chosen(); print(len(w), 'von', n)
     for i in range(part, min(len(w), N + 120), of):
+        if i in REJECT: continue
         y = g(torch.tensor(w[i:i + 1]))
         with torch.inference_mode(): # zweite Prüfung am fertigen Bild
             s = torch.nn.functional.interpolate(y, (224, 224), mode='bilinear', antialias=True) * 2 - 1
@@ -57,6 +62,7 @@ def index():
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(M / 'face.task')), output_face_blendshapes=True))
     W = chosen()[0]; P, T, ids = [], [], []
     for f in sorted((OUT / 'faces').glob('*.jpg')):
+        if int(f.stem) in REJECT: f.unlink(); continue
         a = np.array(Image.open(f)); r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=a))
         if len(r.face_landmarks) != 1: print('ohne Gesicht:', f.name); continue
         q = np.array([[l.x, l.y] for l in r.face_landmarks[0]])[:468]
